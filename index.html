@@ -1,41 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>とうはのニンニクルーレット</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js (効果音生成用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Canvas Confetti (紙吹雪演出用) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts (インパクトのあるフォント) -->
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: #FFD600; /* 二郎系看板イエロー */
+            background-image: radial-gradient(#F59E0B 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: #111111;
+            overflow-x: hidden;
+        }
+        .font-impact {
+            font-family: 'Dela Gothic One', cursive;
+        }
+        /* ルーレットの針のアニメーション */
+        @keyframes pointerBounce {
+            0%, 100% { transform: translateX(-50%) rotate(0deg); }
+            50% { transform: translateX(-50%) rotate(-15deg); }
+        }
+        .pointer-tick {
+            animation: pointerBounce 0.1s ease-in-out;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #FEF08A;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #111111;
+            border-radius: 4px;
+        }
+        /* 3Dプッシュボタン風 */
+        .btn-jiro {
+            transition: all 0.1s ease;
+            box-shadow: 0 6px 0 #111111;
+        }
+        .btn-jiro:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #111111;
+        }
+        .btn-jiro:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
 
-<div id="googleAuthArea">
-  <button id="googleLoginBtn">
-    Googleでログイン
-  </button>
-
-  <div id="userProfile" style="display:none;">
-    <img id="userAvatar" width="40" height="40"
-         style="border-radius:50%;" />
-    <span id="userName"></span>
-    <button id="logoutBtn">ログアウト</button>
-  </div>
-
-  <p id="authStatus"></p>
-</div>
-
-<script type="module">
-import { initializeApp, getApps, getApp }
-from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-
-import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
-  signOut,
-  onAuthStateChanged
-}
-from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-
-import {
-  getFirestore,
-  doc,
-  setDoc,
-  getDoc,
-  serverTimestamp
-}
-from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
+    <!-- ヘッダー -->
+    <header class="bg-black text-yellow-400 py-4 px-4 shadow-xl border-b-4 border-red-600 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <span class="text-3xl sm:text-4xl animate-bounce">🧄</span>
+                <h1 class="font-impact text-2xl sm:text-4xl tracking-wider text-yellow-400 drop-shadow-[0_2px_2px_rgba(220,38,38,0.8)]">
+                    とうはのニンニクルーレット
+                </h1>
+                <span class="text-3xl sm:text-4xl animate-bounce">🍜</span>
+            </div>
+            <div class="flex items-center gap-3 text-xs sm:text-sm">
+                <span id="connectionStatus" class="px-3 py-1 rounded-full bg-yellow-400 text-black font-bold flex items-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-green-600 animate-ping"></span> 接続中...
+                </span>
+// Your web app's Firebase configuration
 const firebaseConfig = {
   apiKey: "AIzaSyD04vtc6ys0mQwzKQF65sgRg2zTUwW22yE",
   authDomain: "ge-mu-cc2b6.firebaseapp.com",
@@ -43,120 +84,848 @@ const firebaseConfig = {
   storageBucket: "ge-mu-cc2b6.firebasestorage.app",
   messagingSenderId: "1061136005670",
   appId: "1:1061136005670:web:1e9bb1b825819e239d04e7"
-};
+};<button id="soundToggleBtn" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded-xl border border-yellow-400 transition flex items-center gap-1">
+                    <span id="soundIcon">🔊</span> <span id="soundText">音ON</span>
+                </button>
+            </div>
+        </div>
+    </header>
 
-const app = getApps().length
-  ? getApp()
-  : initializeApp(firebaseConfig);
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-6xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- 左カラム：ルーレット盤面 (7カラム) -->
+        <div class="lg:col-span-7 bg-white rounded-3xl p-4 sm:p-6 border-4 border-black shadow-[8px_8px_0px_#111111] flex flex-col items-center">
+            <div class="w-full flex justify-between items-center mb-2">
+                <span class="bg-red-600 text-white text-xs sm:text-sm font-black px-3 py-1 rounded-full border-2 border-black">
+                    コールを決めろ！
+                </span>
+                <span id="itemCountBadge" class="text-sm font-bold text-neutral-700">
+                    項目数: 0
+                </span>
+            </div>
 
-const auth = getAuth(app);
-const db = getFirestore(app);
+            <!-- ルーレットコンテナ -->
+            <div class="relative w-full max-w-[420px] aspect-square my-4 flex items-center justify-center">
+                <!-- 上部の針 (ポインター) -->
+                <div id="roulettePointer" class="absolute -top-4 left-1/2 -translate-x-1/2 z-20 drop-shadow-[0_4px_4px_rgba(0,0,0,0.5)]">
+                    <svg width="48" height="56" viewBox="0 0 48 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M24 54L4 12C4 6.47715 8.47715 2 14 2H34C39.5228 2 44 6.47715 44 12L24 54Z" fill="#DC2626" stroke="#111111" stroke-width="4"/>
+                        <circle cx="24" cy="14" r="6" fill="#FFD600" stroke="#111111" stroke-width="3"/>
+                    </svg>
+                </div>
 
-const provider = new GoogleAuthProvider();
+                <!-- キャンバス -->
+                <canvas id="rouletteCanvas" class="w-full h-full rounded-full border-8 border-black shadow-2xl bg-yellow-100"></canvas>
+                
+                <!-- 中央のニンニクエンブレム -->
+                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 sm:w-20 sm:h-20 bg-yellow-400 rounded-full border-4 border-black shadow-inner flex items-center justify-center z-10 pointer-events-none">
+                    <span class="text-3xl sm:text-4xl">🧄</span>
+                </div>
+            </div>
 
-provider.setCustomParameters({
-  prompt: "select_account"
-});
+            <!-- スピンボタン -->
+            <button id="spinBtn" class="btn-jiro w-full max-w-md bg-red-600 hover:bg-red-500 text-yellow-300 font-impact text-2xl sm:text-3xl py-4 px-8 rounded-2xl border-4 border-black tracking-widest mt-2">
+                ニンニク入れますか？ (回す！)
+            </button>
+        </div>
 
-const loginBtn = document.getElementById("googleLoginBtn");
-const logoutBtn = document.getElementById("logoutBtn");
-const profile = document.getElementById("userProfile");
-const userName = document.getElementById("userName");
-const userAvatar = document.getElementById("userAvatar");
-const status = document.getElementById("authStatus");
+        <!-- 右カラム：項目管理 ＆ 当選履歴 (5カラム) -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+            
+            <!-- 項目管理パネル -->
+            <div class="bg-white rounded-3xl p-4 sm:p-6 border-4 border-black shadow-[8px_8px_0px_#111111]">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="font-impact text-xl sm:text-2xl flex items-center gap-2">
+                        <span>📝</span> トッピング項目編集
+                    </h2>
+                    <button id="resetDefaultBtn" class="text-xs bg-neutral-200 hover:bg-neutral-300 text-black font-bold px-2.5 py-1.5 rounded-xl border-2 border-black transition">
+                        初期値に戻す
+                    </button>
+                </div>
 
-loginBtn.addEventListener("click", async () => {
-  loginBtn.disabled = true;
+                <!-- 新規追加フォーム -->
+                <form id="addItemForm" class="flex gap-2 mb-4">
+                    <input type="text" id="newItemInput" placeholder="例: ニンニクマシマシ、アブラ..." maxlength="20" required
+                        class="flex-grow bg-yellow-50 border-3 border-black rounded-xl px-3 py-2.5 font-bold focus:outline-none focus:ring-4 focus:ring-yellow-400">
+                    <button type="submit" class="btn-jiro bg-yellow-400 hover:bg-yellow-300 text-black font-black px-4 py-2.5 rounded-xl border-3 border-black whitespace-nowrap">
+                        ＋追加
+                    </button>
+                </form>
 
-  try {
-    await signInWithPopup(auth, provider);
-  } catch (error) {
-    console.error(error);
+                <!-- 項目リスト -->
+                <div id="itemsListContainer" class="max-h-64 overflow-y-auto space-y-2 pr-1">
+                    <!-- JSで動的に生成 -->
+                    <div class="text-center py-6 text-neutral-500 font-bold">データを読み込み中...</div>
+                </div>
+            </div>
 
-    const messages = {
-      "auth/unauthorized-domain":
-        "Firebaseに承認済みドメインを登録してください。",
-      "auth/popup-blocked":
-        "ポップアップがブロックされています。",
-      "auth/popup-closed-by-user":
-        "ログインがキャンセルされました。",
-      "auth/operation-not-allowed":
-        "FirebaseでGoogle認証を有効にしてください。"
-    };
+            <!-- みんなの当選履歴パネル -->
+            <div class="bg-black text-white rounded-3xl p-4 sm:p-6 border-4 border-black shadow-[8px_8px_0px_#DC2626]">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-impact text-lg sm:text-xl text-yellow-400 flex items-center gap-2">
+                        <span>🔥</span> みんなのコール履歴
+                    </h2>
+                    <span class="text-xs text-neutral-400">リアルタイム同期</span>
+                </div>
+                <div id="historyListContainer" class="max-h-48 overflow-y-auto space-y-2 pr-1 text-sm">
+                    <!-- JSで動的に生成 -->
+                    <div class="text-center py-4 text-neutral-400">履歴はまだありません</div>
+                </div>
+            </div>
 
-    status.textContent =
-      messages[error.code] || error.message;
+        </div>
+    </main>
 
-  } finally {
-    loginBtn.disabled = false;
-  }
-});
+    <!-- フッター（指定された作成者クレジット） -->
+    <footer class="bg-black text-white border-t-8 border-red-600 py-8 px-4 mt-8 text-center">
+        <div class="max-w-4xl mx-auto flex flex-col items-center justify-center gap-2">
+            <!-- 大きく表示：作成者：秋山樺音 -->
+            <p class="font-impact text-3xl sm:text-5xl text-yellow-400 tracking-wider drop-shadow-[0_3px_0_#DC2626]">
+                作成者：秋山樺音
+            </p>
+            <!-- 小さく表示：片山湊南 -->
+            <p class="text-xs sm:text-sm text-neutral-400 font-bold tracking-widest mt-1">
+                片山湊南
+            </p>
+        </div>
+    </footer>
 
-logoutBtn.addEventListener("click", async () => {
-  try {
-    await signOut(auth);
-  } catch (error) {
-    status.textContent = error.message;
-  }
-});
+    <!-- 当選結果ポップアップモーダル -->
+    <div id="resultModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-yellow-400 border-8 border-black rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-[0_0_40px_rgba(255,214,0,0.6)] transform scale-95 transition-transform duration-200" id="resultModalCard">
+            <div class="inline-block bg-red-600 text-white font-black text-sm px-4 py-1 rounded-full border-2 border-black mb-3">
+                本日のコール決定！！
+            </div>
+            <div class="text-6xl my-3 animate-bounce">🍜🧄</div>
+            <h3 id="winnerText" class="font-impact text-3xl sm:text-5xl text-black bg-white py-6 px-4 rounded-2xl border-4 border-black my-4 break-words shadow-inner">
+                ニンニクマシマシ
+            </h3>
+            <p class="font-bold text-black mb-6 text-sm sm:text-base">
+                店員さんに元気よくコールしよう！
+            </p>
+            <button id="closeModalBtn" class="btn-jiro w-full bg-black hover:bg-neutral-800 text-yellow-400 font-impact text-xl py-4 rounded-2xl border-2 border-yellow-400">
+                よし、食うぞ！（閉じる）
+            </button>
+        </div>
+    </div>
 
-onAuthStateChanged(auth, (user) => {
-  loginBtn.classList.toggle("hidden", !!user);
-  loginBtn.style.display = user ? "none" : "";
-  profile.classList.toggle("hidden", !user);
-  profile.style.display = user ? "flex" : "none";
+    <!-- カスタム確認・通知モーダル（alert/confirmの代わり） -->
+    <div id="confirmModal" class="fixed inset-0 bg-black/70 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white border-4 border-black rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+            <p id="confirmMessage" class="font-bold text-lg text-black mb-6">確認メッセージ</p>
+            <div class="flex gap-3 justify-center">
+                <button id="confirmCancelBtn" class="flex-1 bg-neutral-200 hover:bg-neutral-300 text-black font-bold py-2.5 rounded-xl border-2 border-black">
+                    キャンセル
+                </button>
+                <button id="confirmOkBtn" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-xl border-2 border-black">
+                    OK
+                </button>
+            </div>
+        </div>
+    </div>
 
-  if (user) {
-    userName.textContent =
-      user.displayName || user.email;
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-black text-yellow-400 border-2 border-yellow-400 font-bold px-4 py-3 rounded-xl shadow-xl transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        通知メッセージ
+    </div>
 
-    userAvatar.src = user.photoURL || "";
-    userAvatar.hidden = !user.photoURL;
+    <!-- Firebase & アプリケーションロジック -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    status.textContent = "Googleログイン完了";
+        // ==========================================
+        // 1. Firebase 設定 & 初期化
+        // ==========================================
+        // ※ご自身のFirebaseプロジェクトで動かす場合は、以下の firebaseConfig を書き換えてください
+        const defaultFirebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
 
-  } else {
-    userName.textContent = "";
-    userAvatar.removeAttribute("src");
-    status.textContent = "未ログイン";
-  }
+        // 実行環境の変数があれば優先して使用
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : defaultFirebaseConfig;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'toha-garlic-roulette';
 
-  window.dispatchEvent(
-    new CustomEvent("roulette-auth-changed", {
-      detail: { uid: user?.uid || null }
-    })
-  );
-});
+        let app, auth, db;
+        let currentUser = null;
+        let isFirebaseReady = false;
 
-window.saveRouletteData = async function(items) {
-  const user = auth.currentUser;
+        // 初期デフォルト項目
+        const DEFAULT_ITEMS = [
+            { text: "ニンニク増し", color: "#FFD600" },
+            { text: "ニンニク抜き", color: "#FFFFFF" },
+            { text: "ニンニクマシマシ", color: "#DC2626" },
+            { text: "ヤサイマシ", color: "#16A34A" },
+            { text: "アブラマシマシ", color: "#F59E0B" },
+            { text: "カラメ（味濃いめ）", color: "#2563EB" }
+        ];
 
-  if (!user) {
-    throw new Error("Googleログインが必要です");
-  }
+        // ルーレット用カラーパレット
+        const SEGMENT_COLORS = [
+            "#FFD600", // イエロー
+            "#DC2626", // レッド
+            "#FFFFFF", // ホワイト
+            "#16A34A", // グリーン（ヤサイ）
+            "#F59E0B", // オレンジ（アブラ）
+            "#3B82F6", // ブルー
+            "#EC4899", // ピンク
+            "#8B5CF6"  // パープル
+        ];
 
-  await setDoc(
-    doc(db, "roulette_boards", user.uid),
-    {
-      items: items,
-      updatedAt: serverTimestamp()
-    },
-    { merge: true }
-  );
-};
+        // アプリケーション状態
+        let rouletteItems = []; // { id, text, color, order }
+        let historyItems = [];  // { id, text, timestamp }
+        let currentAngle = 0;
+        let isSpinning = false;
+        let soundEnabled = true;
 
-window.loadRouletteData = async function() {
-  const user = auth.currentUser;
+        // DOM要素
+        const canvas = document.getElementById('rouletteCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const addItemForm = document.getElementById('addItemForm');
+        const newItemInput = document.getElementById('newItemInput');
+        const itemsListContainer = document.getElementById('itemsListContainer');
+        const historyListContainer = document.getElementById('historyListContainer');
+        const itemCountBadge = document.getElementById('itemCountBadge');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const roulettePointer = document.getElementById('roulettePointer');
 
-  if (!user) return null;
+        // ==========================================
+        // 2. サウンドエフェクト (Tone.js)
+        // ==========================================
+        let tickSynth, winSynth;
 
-  const snapshot = await getDoc(
-    doc(db, "roulette_boards", user.uid)
-  );
+        function initAudio() {
+            if (!tickSynth) {
+                tickSynth = new Tone.MembraneSynth({
+                    pitchDecay: 0.01,
+                    octaves: 4,
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.01 }
+                }).toDestination();
+                tickSynth.volume.value = -10;
+            }
+            if (!winSynth) {
+                winSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.02, decay: 0.3, sustain: 0.2, release: 0.8 }
+                }).toDestination();
+                winSynth.volume.value = -6;
+            }
+        }
 
-  return snapshot.exists()
-    ? snapshot.data().items
-    : null;
-};
+        function playTickSound() {
+            if (!soundEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                initAudio();
+                tickSynth.triggerAttackRelease("C5", "32n");
+                // 針を揺らすアニメーション
+                roulettePointer.classList.remove('pointer-tick');
+                void roulettePointer.offsetWidth;
+                roulettePointer.classList.add('pointer-tick');
+            } catch (e) {
+                // オーディオ再生エラーは無視
+            }
+        }
 
-</script>
+        function playWinSound() {
+            if (!soundEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                initAudio();
+                const now = Tone.now();
+                winSynth.triggerAttackRelease(["C4", "E4", "G4"], "8n", now);
+                winSynth.triggerAttackRelease(["F4", "A4", "C5"], "8n", now + 0.15);
+                winSynth.triggerAttackRelease(["G4", "B4", "D5"], "8n", now + 0.3);
+                winSynth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "2n", now + 0.45);
+            } catch (e) {
+                // 無視
+            }
+        }
+
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('soundText').textContent = soundEnabled ? '音ON' : '音OFF';
+            if (soundEnabled && Tone.context.state !== 'running') {
+                Tone.start();
+            }
+        });
+
+        // ==========================================
+        // 3. Firebase 認証 & Firestore 同期
+        // ==========================================
+        async function initFirebase() {
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // ルール3: クエリ実行前に必ず認証を完了させる
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                currentUser = auth.currentUser;
+                isFirebaseReady = true;
+                updateConnectionBadge(true);
+
+                // リアルタイムリスナーの開始
+                setupRealtimeListeners();
+
+            } catch (error) {
+                console.error("Firebase接続エラー:", error);
+                updateConnectionBadge(false);
+                // オフライン/未設定時はローカルメモリで動作させるフォールバック
+                rouletteItems = DEFAULT_ITEMS.map((item, index) => ({
+                    id: 'local-' + index,
+                    text: item.text,
+                    color: item.color,
+                    createdAt: Date.now() + index
+                }));
+                renderItemsList();
+                drawRoulette();
+                showToast("オフラインモードで動作中です（設定を確認してください）");
+            }
+        }
+
+        function updateConnectionBadge(connected) {
+            if (connected) {
+                connectionStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-green-600 animate-ping"></span> クラウド同期中`;
+                connectionStatus.className = "px-3 py-1 rounded-full bg-yellow-400 text-black font-bold flex items-center gap-1.5";
+            } else {
+                connectionStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> ローカルモード`;
+                connectionStatus.className = "px-3 py-1 rounded-full bg-neutral-700 text-white font-bold flex items-center gap-1.5";
+            }
+        }
+
+        // Firestoreコレクション参照 (ルール1: 指定パスを使用)
+        function getItemsCollection() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'roulette_items');
+        }
+        function getHistoryCollection() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'roulette_history');
+        }
+
+        function setupRealtimeListeners() {
+            if (!currentUser) return;
+
+            // 1. ルーレット項目のリアルタイム購読 (ルール2: 複雑なクエリを使わずメモリでソート)
+            onSnapshot(getItemsCollection(), async (snapshot) => {
+                if (snapshot.empty && !snapshot.metadata.hasPendingWrites) {
+                    // 初回アクセス時などでデータが0件ならデフォルト項目を投入
+                    await seedDefaultItems();
+                    return;
+                }
+
+                const items = [];
+                snapshot.forEach((docSnap) => {
+                    items.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                // 作成日時順にソート
+                items.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                rouletteItems = items;
+
+                renderItemsList();
+                drawRoulette();
+            }, (error) => {
+                console.error("項目購読エラー:", error);
+            });
+
+            // 2. 当選履歴のリアルタイム購読
+            onSnapshot(getHistoryCollection(), (snapshot) => {
+                const logs = [];
+                snapshot.forEach((docSnap) => {
+                    logs.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                // 新しい順にソートして最新20件を表示
+                logs.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                historyItems = logs.slice(0, 20);
+                renderHistoryList();
+            }, (error) => {
+                console.error("履歴購読エラー:", error);
+            });
+        }
+
+        // デフォルト項目の初期投入
+        async function seedDefaultItems() {
+            if (!isFirebaseReady || !currentUser) return;
+            try {
+                const batch = writeBatch(db);
+                const colRef = getItemsCollection();
+                const now = Date.now();
+                DEFAULT_ITEMS.forEach((item, idx) => {
+                    const newDocRef = doc(colRef);
+                    batch.set(newDocRef, {
+                        text: item.text,
+                        color: item.color,
+                        createdAt: now + idx
+                    });
+                });
+                await batch.commit();
+            } catch (e) {
+                console.error("初期データ投入エラー:", e);
+            }
+        }
+
+        // ==========================================
+        // 4. 項目の追加・編集・削除・リセット処理
+        // ==========================================
+        addItemForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = newItemInput.value.trim();
+            if (!text) return;
+
+            const color = SEGMENT_COLORS[rouletteItems.length % SEGMENT_COLORS.length];
+            newItemInput.value = '';
+
+            if (isFirebaseReady && currentUser) {
+                try {
+                    await addDoc(getItemsCollection(), {
+                        text: text,
+                        color: color,
+                        createdAt: Date.now()
+                    });
+                    showToast(`「${text}」を追加しました！`);
+                } catch (err) {
+                    console.error("追加エラー:", err);
+                    showToast("追加に失敗しました");
+                }
+            } else {
+                rouletteItems.push({ id: 'local-' + Date.now(), text, color, createdAt: Date.now() });
+                renderItemsList();
+                drawRoulette();
+            }
+        });
+
+        // 項目の編集
+        window.editItem = async (id, oldText) => {
+            const itemEl = document.getElementById(`item-row-${id}`);
+            if (!itemEl) return;
+
+            // インライン編集フォームに切り替え
+            itemEl.innerHTML = `
+                <input type="text" id="edit-input-${id}" value="${escapeHtml(oldText)}" maxlength="20" 
+                    class="flex-grow bg-white border-2 border-black rounded-lg px-2 py-1 font-bold text-sm focus:outline-none">
+                <button onclick="saveEditItem('${id}')" class="bg-green-600 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg border border-black hover:bg-green-500">
+                    保存
+                </button>
+                <button onclick="renderItemsList()" class="bg-neutral-300 text-black text-xs font-bold px-2 py-1.5 rounded-lg border border-black hover:bg-neutral-400">
+                    戻す
+                </button>
+            `;
+            const input = document.getElementById(`edit-input-${id}`);
+            input.focus();
+            input.select();
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') saveEditItem(id);
+                if (e.key === 'Escape') renderItemsList();
+            });
+        };
+
+        window.saveEditItem = async (id) => {
+            const input = document.getElementById(`edit-input-${id}`);
+            if (!input) return;
+            const newText = input.value.trim();
+            if (!newText) {
+                renderItemsList();
+                return;
+            }
+
+            if (isFirebaseReady && currentUser) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'roulette_items', id);
+                    await updateDoc(docRef, { text: newText });
+                    showToast("項目を更新しました");
+                } catch (err) {
+                    console.error("更新エラー:", err);
+                    showToast("更新に失敗しました");
+                }
+            } else {
+                const target = rouletteItems.find(i => i.id === id);
+                if (target) target.text = newText;
+                renderItemsList();
+                drawRoulette();
+            }
+        };
+
+        // 項目の削除
+        window.deleteItem = async (id) => {
+            if (rouletteItems.length <= 2) {
+                showToast("ルーレットには最低2つの項目が必要です！");
+                return;
+            }
+
+            if (isFirebaseReady && currentUser) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'roulette_items', id);
+                    await deleteDoc(docRef);
+                    showToast("項目を削除しました");
+                } catch (err) {
+                    console.error("削除エラー:", err);
+                    showToast("削除に失敗しました");
+                }
+            } else {
+                rouletteItems = rouletteItems.filter(i => i.id !== id);
+                renderItemsList();
+                drawRoulette();
+            }
+        };
+
+        // 初期値にリセット
+        document.getElementById('resetDefaultBtn').addEventListener('click', () => {
+            showConfirm("ルーレットの項目を初期状態（ニンニク増し等）に戻しますか？", async () => {
+                if (isFirebaseReady && currentUser) {
+                    try {
+                        const snapshot = await getDocs(getItemsCollection());
+                        const batch = writeBatch(db);
+                        snapshot.forEach((docSnap) => {
+                            batch.delete(docSnap.ref);
+                        });
+                        const now = Date.now();
+                        DEFAULT_ITEMS.forEach((item, idx) => {
+                            const newDocRef = doc(getItemsCollection());
+                            batch.set(newDocRef, {
+                                text: item.text,
+                                color: item.color,
+                                createdAt: now + idx
+                            });
+                        });
+                        await batch.commit();
+                        showToast("初期項目にリセットしました！");
+                    } catch (err) {
+                        console.error("リセットエラー:", err);
+                        showToast("リセットに失敗しました");
+                    }
+                } else {
+                    rouletteItems = DEFAULT_ITEMS.map((item, index) => ({
+                        id: 'local-' + index,
+                        text: item.text,
+                        color: item.color,
+                        createdAt: Date.now() + index
+                    }));
+                    renderItemsList();
+                    drawRoulette();
+                    showToast("初期項目にリセットしました！");
+                }
+            });
+        });
+
+        // 項目リストの描画
+        window.renderItemsList = () => {
+            itemCountBadge.textContent = `項目数: ${rouletteItems.length}`;
+            if (rouletteItems.length === 0) {
+                itemsListContainer.innerHTML = `<div class="text-center py-4 text-neutral-500 font-bold">項目がありません。追加してください！</div>`;
+                return;
+            }
+
+            itemsListContainer.innerHTML = rouletteItems.map((item) => `
+                <div id="item-row-${item.id}" class="flex items-center justify-between gap-2 bg-yellow-50 hover:bg-yellow-100 p-2.5 rounded-xl border-2 border-black transition">
+                    <div class="flex items-center gap-2.5 overflow-hidden">
+                        <span class="w-4 h-4 rounded-full border-2 border-black flex-shrink-0" style="background-color: ${item.color};"></span>
+                        <span class="font-bold text-sm sm:text-base truncate">${escapeHtml(item.text)}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-shrink-0">
+                        <button onclick="editItem('${item.id}', '${escapeHtml(item.text).replace(/'/g, "\\'")}')" title="編集"
+                            class="bg-white hover:bg-neutral-200 text-black text-xs font-bold px-2.5 py-1.5 rounded-lg border border-black transition">
+                            編集
+                        </button>
+                        <button onclick="deleteItem('${item.id}')" title="削除"
+                            class="bg-red-100 hover:bg-red-600 hover:text-white text-red-700 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-black transition">
+                            削除
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        };
+
+        // 履歴リストの描画
+        function renderHistoryList() {
+            if (historyItems.length === 0) {
+                historyListContainer.innerHTML = `<div class="text-center py-4 text-neutral-400">まだ履歴がありません。回してみよう！</div>`;
+                return;
+            }
+
+            historyListContainer.innerHTML = historyItems.map((log, idx) => {
+                const date = log.timestamp ? new Date(log.timestamp) : new Date();
+                const timeStr = `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+                return `
+                    <div class="flex items-center justify-between bg-neutral-900 border border-neutral-700 px-3 py-2 rounded-xl">
+                        <div class="flex items-center gap-2 overflow-hidden">
+                            <span class="text-yellow-400 font-black text-xs">${idx === 0 ? 'NEW!' : '🍜'}</span>
+                            <span class="font-bold text-white truncate">${escapeHtml(log.text)}</span>
+                        </div>
+                        <span class="text-xs text-neutral-400 flex-shrink-0 ml-2">${timeStr}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 5. キャンバス描画 & ルーレット回転ロジック
+        // ==========================================
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            const size = container.clientWidth;
+            // 高DPIディスプレイ対応
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            ctx.scale(dpr, dpr);
+            drawRoulette();
+        }
+
+        function drawRoulette() {
+            const container = canvas.parentElement;
+            const size = container.clientWidth;
+            const centerX = size / 2;
+            const centerY = size / 2;
+            const radius = size / 2;
+
+            ctx.clearRect(0, 0, size, size);
+
+            const count = rouletteItems.length;
+            if (count === 0) return;
+
+            const arcSize = (2 * Math.PI) / count;
+
+            for (let i = 0; i < count; i++) {
+                const item = rouletteItems[i];
+                const startAngle = currentAngle + i * arcSize;
+                const endAngle = startAngle + arcSize;
+
+                // セグメント（扇形）の描画
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.closePath();
+
+                ctx.fillStyle = item.color || SEGMENT_COLORS[i % SEGMENT_COLORS.length];
+                ctx.fill();
+
+                // 境界線
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = "#111111";
+                ctx.stroke();
+
+                // テキストの描画
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(startAngle + arcSize / 2);
+
+                // 背景色に応じた文字色の自動調整
+                const bgColor = item.color || "#FFD600";
+                const isDarkBg = ["#DC2626", "#16A34A", "#2563EB", "#3B82F6", "#8B5CF6"].includes(bgColor.toUpperCase());
+                ctx.fillStyle = isDarkBg ? "#FFFFFF" : "#111111";
+
+                // フォントサイズを項目数と画面サイズに応じて調整
+                const fontSize = Math.max(12, Math.min(22, (size / 18) - (count * 0.4)));
+                ctx.font = `900 ${fontSize}px 'M PLUS Rounded 1c', sans-serif`;
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+
+                // 文字が長すぎる場合は省略
+                let displayText = item.text;
+                if (displayText.length > 10) {
+                    displayText = displayText.substring(0, 9) + "…";
+                }
+
+                // 外周から少し内側に配置
+                ctx.fillText(displayText, radius - 22, 0);
+                ctx.restore();
+            }
+        }
+
+        // スピン実行
+        spinBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            if (rouletteItems.length < 2) {
+                showToast("項目を2つ以上登録してください！");
+                return;
+            }
+
+            if (soundEnabled && Tone.context.state !== 'running') {
+                Tone.start();
+            }
+
+            isSpinning = true;
+            spinBtn.disabled = true;
+            spinBtn.textContent = "回転中... ニンニク投入中！";
+
+            // ランダムな回転量（最低6回転 + ランダム角度）
+            const extraSpins = 6 + Math.random() * 4;
+            const totalRotation = extraSpins * 2 * Math.PI;
+            const startAngle = currentAngle;
+            const duration = 4500; // 4.5秒
+            const startTime = performance.now();
+
+            let lastTickIndex = -1;
+            const count = rouletteItems.length;
+            const arcSize = (2 * Math.PI) / count;
+
+            function animateSpin(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+
+                // イージング関数 (easeOutQuart: 最初は速く、最後は滑らかに減速)
+                const easeOut = 1 - Math.pow(1 - progress, 4);
+
+                currentAngle = startAngle + totalRotation * easeOut;
+                drawRoulette();
+
+                // 針（上方向: 3 * Math.PI / 2）を通過したタイミングを検知して音を鳴らす
+                const pointerAngle = (1.5 * Math.PI - (currentAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+                const currentIndex = Math.floor(pointerAngle / arcSize) % count;
+
+                if (currentIndex !== lastTickIndex) {
+                    playTickSound();
+                    lastTickIndex = currentIndex;
+                }
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateSpin);
+                } else {
+                    // 回転終了
+                    isSpinning = false;
+                    spinBtn.disabled = false;
+                    spinBtn.textContent = "ニンニク入れますか？ (回す！)";
+
+                    const winner = rouletteItems[currentIndex];
+                    handleWin(winner);
+                }
+            }
+
+            requestAnimationFrame(animateSpin);
+        });
+
+        // 当選時の処理
+        async function handleWin(winner) {
+            if (!winner) return;
+
+            playWinSound();
+
+            // 紙吹雪エフェクト
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 120,
+                    spread: 80,
+                    origin: { y: 0.6 },
+                    colors: ['#FFD600', '#DC2626', '#FFFFFF', '#16A34A']
+                });
+            }
+
+            // ポップアップ表示
+            const modal = document.getElementById('resultModal');
+            const card = document.getElementById('resultModalCard');
+            document.getElementById('winnerText').textContent = winner.text;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                card.classList.remove('scale-95');
+                card.classList.add('scale-100');
+            }, 10);
+
+            // Firestoreに当選履歴を保存
+            if (isFirebaseReady && currentUser) {
+                try {
+                    await addDoc(getHistoryCollection(), {
+                        text: winner.text,
+                        timestamp: Date.now()
+                    });
+                } catch (e) {
+                    console.error("履歴保存エラー:", e);
+                }
+            } else {
+                historyItems.unshift({ id: 'local-' + Date.now(), text: winner.text, timestamp: Date.now() });
+                renderHistoryList();
+            }
+        }
+
+        // モーダルを閉じる
+        document.getElementById('closeModalBtn').addEventListener('click', () => {
+            const modal = document.getElementById('resultModal');
+            const card = document.getElementById('resultModalCard');
+            card.classList.remove('scale-100');
+            card.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 150);
+        });
+
+        // ==========================================
+        // 6. ユーティリティ（トースト・カスタム確認ダイアログ）
+        // ==========================================
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function showConfirm(message, onOk) {
+            const modal = document.getElementById('confirmModal');
+            document.getElementById('confirmMessage').textContent = message;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const okBtn = document.getElementById('confirmOkBtn');
+            const cancelBtn = document.getElementById('confirmCancelBtn');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            okBtn.onclick = () => {
+                cleanup();
+                onOk();
+            };
+            cancelBtn.onclick = cleanup;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>"']/g, function(m) {
+                return {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                }[m];
+            });
+        }
+
+        // ==========================================
+        // 7. 起動処理
+        // ==========================================
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = () => {
+            resizeCanvas();
+            initFirebase();
+        };
+    </script>
+</body>
+</html>
