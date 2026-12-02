@@ -76,14 +76,19 @@
                 <span id="connectionStatus" class="px-3 py-1 rounded-full bg-yellow-400 text-black font-bold flex items-center gap-1">
                     <span class="w-2 h-2 rounded-full bg-green-600 animate-ping"></span> 接続中...
                 </span>
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyD04vtc6ys0mQwzKQF65sgRg2zTUwW22yE",
-  authDomain: "ge-mu-cc2b6.firebaseapp.com",
-  projectId: "ge-mu-cc2b6",
-  storageBucket: "ge-mu-cc2b6.firebasestorage.app",
-  messagingSenderId: "1061136005670",
-  appId: "1:1061136005670:web:1e9bb1b825819e239d04e7"
+
+<button id="googleLoginBtn"
+  class="bg-white text-black px-4 py-2 rounded-xl font-bold">
+  Googleでログイン
+</button>
+
+<span id="googleUserName"></span>
+
+<button id="logoutBtn"
+  class="hidden bg-red-600 text-white px-3 py-2 rounded-xl">
+  ログアウト
+</button>
+
 };<button id="soundToggleBtn" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded-xl border border-yellow-400 transition flex items-center gap-1">
                     <span id="soundIcon">🔊</span> <span id="soundText">音ON</span>
                 </button>
