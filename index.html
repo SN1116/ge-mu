@@ -1,623 +1,162 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>とうはのニンニクルーレット</title>
-  <!-- Tailwind CSS の読み込み -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts の読み込み -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
-  <style>
-    body {
-      font-family: 'Noto Sans JP', 'Inter', sans-serif;
-      background: linear-gradient(135deg, #f0f4f8 0%, #d9e2ec 100%);
-      min-height: 100vh;
-    }
-    .canvas-container {
-      position: relative;
-      width: 100%;
-      max-width: 380px;
-      aspect-ratio: 1 / 1;
-      margin: 0 auto;
-    }
-    canvas {
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15), 0 0 0 8px #ffffff;
-      background-color: #ffffff;
-      transition: transform 0.2s ease;
-    }
-    /* ルーレット上部の赤い針 */
-    .pointer {
-      position: absolute;
-      top: -14px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 0;
-      height: 0;
-      border-left: 18px solid transparent;
-      border-right: 18px solid transparent;
-      border-top: 34px solid #ef4444;
-      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
-      z-index: 20;
-    }
-    /* スタートボタンのスタイル */
-    .spin-btn {
-      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-    .spin-btn:hover:not(:disabled) {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 25px rgba(239, 68, 68, 0.5);
-    }
-    .spin-btn:active:not(:disabled) {
-      transform: translateY(1px) scale(0.98);
-    }
-    .spin-btn:disabled {
-      background: #94a3b8;
-      box-shadow: none;
-      cursor: not-allowed;
-    }
-    /* カスタムスクロールバー */
-    ::-webkit-scrollbar {
-      width: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #f1f5f9;
-      border-radius: 4px;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 4px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
-    }
-    /* 当選結果のアニメーション */
-    @keyframes popIn {
-      0% { transform: scale(0.8); opacity: 0; }
-      70% { transform: scale(1.05); opacity: 1; }
-      100% { transform: scale(1); opacity: 1; }
-    }
-    .animate-pop {
-      animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-    }
-  </style>
-</head>
-<body class="text-slate-800 p-4 md:p-8 flex flex-col items-center justify-between">
 
-  <div class="w-full flex flex-col items-center">
-    <!-- ヘッダー（題名） -->
-    <header class="text-center mb-6 md:mb-8 max-w-2xl w-full">
-      <div class="inline-flex items-center gap-2 bg-white/80 backdrop-blur px-4 py-1.5 rounded-full text-xs font-bold text-indigo-600 shadow-sm mb-3">
-        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span id="syncStatus">クラウド同期準備中...</span>
-      </div>
-      <h1 class="text-2xl md:text-4xl font-black tracking-tight text-slate-900">
-        🧄 とうはのニンニクルーレット
-      </h1>
-      <p class="text-slate-600 text-sm md:text-base mt-2">
-        好きな項目を打ち込んでオリジナルのルーレットを作ろう！
-      </p>
-    </header>
+<div id="googleAuthArea">
+  <button id="googleLoginBtn">
+    Googleでログイン
+  </button>
 
-    <!-- メインコンテンツ -->
-    <main class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8 items-start">
-      
-      <!-- 左側：ルーレット盤面 -->
-      <section class="lg:col-span-7 bg-white/90 backdrop-blur rounded-3xl p-6 md:p-8 shadow-xl border border-white flex flex-col items-center">
-        <div class="canvas-container my-2">
-          <div class="pointer"></div>
-          <canvas id="rouletteCanvas"></canvas>
-        </div>
-
-        <!-- 結果表示エリア -->
-        <div id="resultBox" class="mt-6 min-h-[64px] w-full flex items-center justify-center">
-          <span class="text-slate-400 font-semibold text-sm">ボタンを押してルーレットを回そう！</span>
-        </div>
-
-        <!-- スタートボタン -->
-        <button id="spinBtn" class="spin-btn mt-4 w-full max-w-xs py-4 px-8 rounded-full text-white font-black text-xl tracking-wider cursor-pointer">
-          スタート！
-        </button>
-      </section>
-
-      <!-- 右側：項目コントロールパネル -->
-      <section class="lg:col-span-5 bg-white/90 backdrop-blur rounded-3xl p-6 md:p-8 shadow-xl border border-white flex flex-col">
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <span>📝 項目の編集</span>
-            <span id="itemCount" class="bg-indigo-100 text-indigo-700 text-xs font-extrabold px-2.5 py-0.5 rounded-full">0件</span>
-          </h2>
-          <button id="resetDefaultBtn" class="text-xs text-slate-400 hover:text-indigo-600 underline transition cursor-pointer">
-            初期値に戻す
-          </button>
-        </div>
-
-        <!-- 入力フォーム -->
-        <div class="flex gap-2 mb-4">
-          <input 
-            type="text" 
-            id="itemInput" 
-            maxlength="20"
-            placeholder="例：ニンニク増し、焼肉、100点..." 
-            class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
-          >
-          <button 
-            id="addBtn" 
-            class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold px-5 py-3 rounded-xl text-sm shadow-md shadow-indigo-200 transition cursor-pointer shrink-0"
-          >
-            追加
-          </button>
-        </div>
-
-        <!-- オプション設定 -->
-        <div class="mb-4 pb-4 border-b border-slate-100 flex items-center justify-between">
-          <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
-            <input type="checkbox" id="removeWinnerCheck" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
-            <span>当たった項目を自動で消す（くじ引き）</span>
-          </label>
-        </div>
-
-        <!-- 項目リスト -->
-        <ul id="itemList" class="space-y-2 max-h-[320px] overflow-y-auto pr-1">
-          <!-- JSで動的に追加されます -->
-        </ul>
-      </section>
-
-    </main>
+  <div id="userProfile" style="display:none;">
+    <img id="userAvatar" width="40" height="40"
+         style="border-radius:50%;" />
+    <span id="userName"></span>
+    <button id="logoutBtn">ログアウト</button>
   </div>
 
-  <!-- フッター（一番下に作成者クレジット） -->
-  <footer class="mt-12 mb-4 text-center w-full">
-    <p class="text-3xl md:text-5xl font-black text-slate-900 tracking-wide">
-      作成者秋山樺音
-    </p>
-    <p class="text-[10px] md:text-xs text-slate-500 mt-2">
-      片山湊南
-    </p>
-  </footer>
+  <p id="authStatus"></p>
+</div>
 
-  <!-- カスタムメッセージモーダル（alertの代わり） -->
-  <div id="toastMessage" class="fixed bottom-5 right-5 bg-slate-800 text-white px-5 py-3 rounded-xl shadow-lg text-sm font-medium transform translate-y-20 opacity-0 transition-all duration-300 z-50">
-    メッセージ
-  </div>
+<script type="module">
+import { initializeApp, getApps, getApp }
+from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 
-  <!-- Firebase & ゲームロジック -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged
+}
+from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
-    // ==========================================
-    // 1. 初期設定と状態変数
-    // ==========================================
-    const DEFAULT_ITEMS = ["ニンニク増し 🧄", "大吉 🌟", "焼肉 🥩", "ラーメン 🍜", "もう一回 🔄", "罰ゲーム 💀"];
-    const COLORS = [
-      "#FF6B6B", "#4ECDC4", "#45B7D1", "#FFA07A", 
-      "#98D8C8", "#F7DC6F", "#BB8FCE", "#85C1E9",
-      "#F1948A", "#82E0AA", "#F8C471", "#D7BDE2"
-    ];
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  getDoc,
+  serverTimestamp
+}
+from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    let items = [...DEFAULT_ITEMS];
-    let currentAngle = 0;
-    let isSpinning = false;
-    let rouletteDocRef = null;
-    let isCloudConnected = false;
+const firebaseConfig = {
+  apiKey: "AIzaSyD04vtc6ys0mQwzKQF65sgRg2zTUwW22yE",
+  authDomain: "ge-mu-cc2b6.firebaseapp.com",
+  projectId: "ge-mu-cc2b6",
+  storageBucket: "ge-mu-cc2b6.firebasestorage.app",
+  messagingSenderId: "1061136005670",
+  appId: "1:1061136005670:web:1e9bb1b825819e239d04e7"
+};
 
-    // DOM要素の取得
-    const canvas = document.getElementById("rouletteCanvas");
-    const ctx = canvas.getContext("2d");
-    const spinBtn = document.getElementById("spinBtn");
-    const resultBox = document.getElementById("resultBox");
-    const itemInput = document.getElementById("itemInput");
-    const addBtn = document.getElementById("addBtn");
-    const itemList = document.getElementById("itemList");
-    const itemCount = document.getElementById("itemCount");
-    const removeWinnerCheck = document.getElementById("removeWinnerCheck");
-    const resetDefaultBtn = document.getElementById("resetDefaultBtn");
-    const syncStatus = document.getElementById("syncStatus");
-    const toastMessage = document.getElementById("toastMessage");
+const app = getApps().length
+  ? getApp()
+  : initializeApp(firebaseConfig);
 
-    // トースト通知を表示する関数
-    function showToast(msg) {
-      toastMessage.textContent = msg;
-      toastMessage.classList.remove("translate-y-20", "opacity-0");
-      setTimeout(() => {
-        toastMessage.classList.add("translate-y-20", "opacity-0");
-      }, 3000);
-    }
+const auth = getAuth(app);
+const db = getFirestore(app);
 
-    // ==========================================
-    // 2. Firebase 初期化とリアルタイム同期
-    // ==========================================
-    async function initFirebase() {
-      try {
-        // ご指定いただいた Firebase 設定
-        const firebaseConfig = {
-          apiKey: "AIzaSyD04vtc6ys0mQwzKQF65sgRg2zTUwW22yE",
-          authDomain: "ge-mu-cc2b6.firebaseapp.com",
-          projectId: "ge-mu-cc2b6",
-          storageBucket: "ge-mu-cc2b6.firebasestorage.app",
-          messagingSenderId: "1061136005670",
-          appId: "1:1061136005670:web:1e9bb1b825819e239d04e7"
-        };
+const provider = new GoogleAuthProvider();
 
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
+provider.setCustomParameters({
+  prompt: "select_account"
+});
 
-        // Firestoreのドキュメント参照を設定（テストモードであれば認証なしでも読み書き可能）
-        rouletteDocRef = doc(db, 'roulette_boards', 'toha_garlic_board');
+const loginBtn = document.getElementById("googleLoginBtn");
+const logoutBtn = document.getElementById("logoutBtn");
+const profile = document.getElementById("userProfile");
+const userName = document.getElementById("userName");
+const userAvatar = document.getElementById("userAvatar");
+const status = document.getElementById("authStatus");
 
-        // 匿名認証を試行（コンソールで匿名認証がオフでもエラーにせず続行する）
-        try {
-          await signInAnonymously(auth);
-        } catch (authErr) {
-          console.warn("匿名認証はスキップされました（テストモード等で続行します）:", authErr.message);
-        }
+loginBtn.addEventListener("click", async () => {
+  loginBtn.disabled = true;
 
-        // データの変更をリアルタイム監視
-        onSnapshot(rouletteDocRef, (docSnap) => {
-          isCloudConnected = true;
-          syncStatus.textContent = "クラウドとリアルタイム同期中";
-          
-          if (docSnap.exists() && Array.isArray(docSnap.data().items)) {
-            items = docSnap.data().items;
-          } else {
-            // 初回起動時にデフォルトデータを保存
-            saveItemsToCloud(DEFAULT_ITEMS);
-          }
-          renderAll();
-        }, (error) => {
-          console.error("Firestore同期エラー:", error);
-          isCloudConnected = false;
-          syncStatus.textContent = "ローカルモード（Firestoreのルールを確認してください）";
-          renderAll();
-        });
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (error) {
+    console.error(error);
 
-      } catch (err) {
-        console.error("Firebase初期化エラー:", err);
-        syncStatus.textContent = "ローカルモードで動作中";
-        renderAll();
-      }
-    }
+    const messages = {
+      "auth/unauthorized-domain":
+        "Firebaseに承認済みドメインを登録してください。",
+      "auth/popup-blocked":
+        "ポップアップがブロックされています。",
+      "auth/popup-closed-by-user":
+        "ログインがキャンセルされました。",
+      "auth/operation-not-allowed":
+        "FirebaseでGoogle認証を有効にしてください。"
+    };
 
-    // クラウドへデータを保存する関数
-    async function saveItemsToCloud(newItems) {
-      items = newItems;
-      renderAll();
+    status.textContent =
+      messages[error.code] || error.message;
 
-      if (rouletteDocRef) {
-        try {
-          await setDoc(rouletteDocRef, { 
-            items: newItems,
-            updatedAt: Date.now()
-          });
-        } catch (err) {
-          console.error("保存エラー:", err);
-          if (isCloudConnected) {
-            showToast("データの保存に失敗しました（権限を確認してください）");
-          }
-        }
-      }
-    }
+  } finally {
+    loginBtn.disabled = false;
+  }
+});
 
-    // ==========================================
-    // 3. キャンバスの描画処理（安全対策＆レスポンシブ対応）
-    // ==========================================
-    function resizeCanvas() {
-      const container = canvas.parentElement;
-      if (!container) return;
-      
-      const rect = container.getBoundingClientRect();
-      // 画面描画前でサイズが0の場合はスキップしてエラーを防ぐ
-      if (rect.width <= 0 || rect.height <= 0) return;
+logoutBtn.addEventListener("click", async () => {
+  try {
+    await signOut(auth);
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
 
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.scale(dpr, dpr);
-      
-      drawRoulette(rect.width, rect.height);
-    }
+onAuthStateChanged(auth, (user) => {
+  loginBtn.classList.toggle("hidden", !!user);
+  loginBtn.style.display = user ? "none" : "";
+  profile.classList.toggle("hidden", !user);
+  profile.style.display = user ? "flex" : "none";
 
-    function drawRoulette(width, height) {
-      if (!width || !height || width <= 10 || height <= 10) return;
+  if (user) {
+    userName.textContent =
+      user.displayName || user.email;
 
-      const numItems = items.length;
-      ctx.clearRect(0, 0, width, height);
+    userAvatar.src = user.photoURL || "";
+    userAvatar.hidden = !user.photoURL;
 
-      const centerX = width / 2;
-      const centerY = height / 2;
-      const radius = Math.max(10, Math.min(centerX, centerY) - 4);
+    status.textContent = "Googleログイン完了";
 
-      if (numItems === 0) {
-        ctx.fillStyle = "#f8fafc";
-        ctx.beginPath();
-        ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
-        ctx.fill();
+  } else {
+    userName.textContent = "";
+    userAvatar.removeAttribute("src");
+    status.textContent = "未ログイン";
+  }
 
-        ctx.font = "bold 15px 'Noto Sans JP', sans-serif";
-        ctx.fillStyle = "#94a3b8";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("右のパネルから項目を追加してね！", centerX, centerY);
-        return;
-      }
+  window.dispatchEvent(
+    new CustomEvent("roulette-auth-changed", {
+      detail: { uid: user?.uid || null }
+    })
+  );
+});
 
-      const arcSize = (2 * Math.PI) / numItems;
+window.saveRouletteData = async function(items) {
+  const user = auth.currentUser;
 
-      for (let i = 0; i < numItems; i++) {
-        const angle = currentAngle + i * arcSize;
-        
-        // 扇形の描画
-        ctx.beginPath();
-        ctx.moveTo(centerX, centerY);
-        ctx.arc(centerX, centerY, radius, angle, angle + arcSize);
-        ctx.closePath();
-        ctx.fillStyle = COLORS[i % COLORS.length];
-        ctx.fill();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
+  if (!user) {
+    throw new Error("Googleログインが必要です");
+  }
 
-        // 文字の描画
-        ctx.save();
-        ctx.translate(centerX, centerY);
-        ctx.rotate(angle + arcSize / 2);
-        ctx.textAlign = "right";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = "#ffffff";
-        
-        const fontSize = numItems > 10 ? 12 : numItems > 6 ? 14 : 16;
-        ctx.font = `bold ${fontSize}px 'Noto Sans JP', sans-serif`;
-        ctx.shadowColor = "rgba(0, 0, 0, 0.3)";
-        ctx.shadowBlur = 4;
-        
-        let label = items[i];
-        if (label.length > 10) {
-          label = label.substring(0, 9) + "…";
-        }
-        ctx.fillText(label, Math.max(20, radius - 18), 0);
-        ctx.restore();
-      }
+  await setDoc(
+    doc(db, "roulette_boards", user.uid),
+    {
+      items: items,
+      updatedAt: serverTimestamp()
+    },
+    { merge: true }
+  );
+};
 
-      // 中央の飾り円
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, 22, 0, 2 * Math.PI);
-      ctx.fillStyle = "#ffffff";
-      ctx.fill();
-      ctx.shadowColor = "rgba(0,0,0,0.15)";
-      ctx.shadowBlur = 6;
-      
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, 10, 0, 2 * Math.PI);
-      ctx.fillStyle = "#ef4444";
-      ctx.fill();
-    }
+window.loadRouletteData = async function() {
+  const user = auth.currentUser;
 
-    // ==========================================
-    // 4. リストの描画と項目の追加・削除
-    // ==========================================
-    function renderList() {
-      itemList.innerHTML = "";
-      itemCount.textContent = `${items.length}件`;
+  if (!user) return null;
 
-      items.forEach((item, index) => {
-        const li = document.createElement("li");
-        li.className = "flex items-center justify-between bg-slate-50 hover:bg-slate-100 px-3.5 py-2.5 rounded-xl border border-slate-100 transition group";
-        
-        const leftDiv = document.createElement("div");
-        leftDiv.className = "flex items-center gap-2.5 overflow-hidden";
-        
-        const colorDot = document.createElement("span");
-        colorDot.className = "w-3.5 h-3.5 rounded-full shrink-0 shadow-sm";
-        colorDot.style.backgroundColor = COLORS[index % COLORS.length];
-        
-        const textSpan = document.createElement("span");
-        textSpan.className = "text-sm font-semibold text-slate-700 truncate";
-        textSpan.textContent = item;
+  const snapshot = await getDoc(
+    doc(db, "roulette_boards", user.uid)
+  );
 
-        leftDiv.appendChild(colorDot);
-        leftDiv.appendChild(textSpan);
+  return snapshot.exists()
+    ? snapshot.data().items
+    : null;
+};
 
-        const delBtn = document.createElement("button");
-        delBtn.innerHTML = "✕";
-        delBtn.title = "削除";
-        delBtn.className = "text-slate-400 hover:text-red-500 hover:bg-red-50 w-7 h-7 rounded-lg flex items-center justify-center transition cursor-pointer shrink-0";
-        delBtn.onclick = () => {
-          if (isSpinning) return;
-          const updated = items.filter((_, i) => i !== index);
-          saveItemsToCloud(updated);
-        };
-
-        li.appendChild(leftDiv);
-        li.appendChild(delBtn);
-        itemList.appendChild(li);
-      });
-    }
-
-    function renderAll() {
-      renderList();
-      resizeCanvas();
-    }
-
-    function handleAddItem() {
-      if (isSpinning) return;
-      const text = itemInput.value.trim();
-      if (!text) {
-        showToast("文字を入力してください！");
-        return;
-      }
-      if (items.length >= 24) {
-        showToast("項目は最大24個まで追加できます");
-        return;
-      }
-      const updated = [...items, text];
-      saveItemsToCloud(updated);
-      itemInput.value = "";
-      itemInput.focus();
-    }
-
-    addBtn.addEventListener("click", handleAddItem);
-    itemInput.addEventListener("keypress", (e) => {
-      if (e.key === "Enter") handleAddItem();
-    });
-
-    resetDefaultBtn.addEventListener("click", () => {
-      if (isSpinning) return;
-      saveItemsToCloud([...DEFAULT_ITEMS]);
-      showToast("初期の項目に戻しました");
-    });
-
-    // ==========================================
-    // 5. 効果音と回転アニメーション
-    // ==========================================
-    let audioCtx = null;
-    function getAudioContext() {
-      if (!audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) {
-          audioCtx = new AudioContextClass();
-        }
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-      return audioCtx;
-    }
-
-    function playTickSound() {
-      try {
-        const ctxAudio = getAudioContext();
-        if (!ctxAudio) return;
-        const osc = ctxAudio.createOscillator();
-        const gain = ctxAudio.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(600, ctxAudio.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(150, ctxAudio.currentTime + 0.04);
-        gain.gain.setValueAtTime(0.15, ctxAudio.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + 0.04);
-        osc.connect(gain);
-        gain.connect(ctxAudio.destination);
-        osc.start();
-        osc.stop(ctxAudio.currentTime + 0.04);
-      } catch (e) {
-        // 音声再生ブロック時は無視
-      }
-    }
-
-    function playWinSound() {
-      try {
-        const ctxAudio = getAudioContext();
-        if (!ctxAudio) return;
-        const notes = [523.25, 659.25, 783.99, 1046.50];
-        notes.forEach((freq, idx) => {
-          const osc = ctxAudio.createOscillator();
-          const gain = ctxAudio.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, ctxAudio.currentTime + idx * 0.08);
-          gain.gain.setValueAtTime(0.2, ctxAudio.currentTime + idx * 0.08);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + idx * 0.08 + 0.3);
-          osc.connect(gain);
-          gain.connect(ctxAudio.destination);
-          osc.start(ctxAudio.currentTime + idx * 0.08);
-          osc.stop(ctxAudio.currentTime + idx * 0.08 + 0.3);
-        });
-      } catch (e) {
-        // 音声再生ブロック時は無視
-      }
-    }
-
-    spinBtn.addEventListener("click", () => {
-      if (isSpinning) return;
-      if (items.length === 0) {
-        showToast("ルーレットの項目を追加してください！");
-        return;
-      }
-
-      isSpinning = true;
-      spinBtn.disabled = true;
-      addBtn.disabled = true;
-      resultBox.innerHTML = `<span class="text-indigo-600 font-bold text-lg animate-pulse">ドキドキ... 回転中！</span>`;
-
-      const extraSpins = 6 + Math.random() * 5;
-      const targetAngle = currentAngle + extraSpins * 2 * Math.PI;
-      const duration = 4500;
-      const startTime = performance.now();
-      const startAngle = currentAngle;
-
-      const arcSize = (2 * Math.PI) / items.length;
-      let lastSectorIndex = -1;
-
-      function animate(now) {
-        const elapsed = now - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        
-        const easeOut = 1 - Math.pow(1 - progress, 4);
-        currentAngle = startAngle + (targetAngle - startAngle) * easeOut;
-        
-        const pointerAngle = (1.5 * Math.PI - (currentAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-        const currentSectorIndex = Math.floor(pointerAngle / arcSize);
-        if (currentSectorIndex !== lastSectorIndex) {
-          playTickSound();
-          lastSectorIndex = currentSectorIndex;
-        }
-
-        const rect = canvas.parentElement.getBoundingClientRect();
-        drawRoulette(rect.width, rect.height);
-
-        if (progress < 1) {
-          requestAnimationFrame(animate);
-        } else {
-          isSpinning = false;
-          spinBtn.disabled = false;
-          addBtn.disabled = false;
-          determineWinner();
-        }
-      }
-
-      requestAnimationFrame(animate);
-    });
-
-    function determineWinner() {
-      const numItems = items.length;
-      const arcSize = (2 * Math.PI) / numItems;
-      const pointerAngle = (1.5 * Math.PI - (currentAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-      const winningIndex = Math.floor(pointerAngle / arcSize);
-      const winner = items[winningIndex];
-
-      playWinSound();
-
-      resultBox.innerHTML = `
-        <div class="animate-pop bg-gradient-to-r from-amber-100 to-yellow-100 border-2 border-amber-300 px-6 py-3 rounded-2xl shadow-sm text-center">
-          <div class="text-xs font-bold text-amber-700 mb-0.5">🎉 結果発表 🎉</div>
-          <div class="text-2xl font-black text-slate-900">${winner}</div>
-        </div>
-      `;
-
-      if (removeWinnerCheck.checked) {
-        setTimeout(() => {
-          const updated = items.filter((_, i) => i !== winningIndex);
-          saveItemsToCloud(updated);
-          showToast(`「${winner}」をリストから除外しました`);
-        }, 1200);
-      }
-    }
-
-    window.addEventListener("resize", resizeCanvas);
-
-    // 初期描画とFirebase接続開始
-    window.addEventListener("DOMContentLoaded", () => {
-      renderAll();
-      initFirebase();
-    });
-  </script>
-</body>
-</html>
+</script>
