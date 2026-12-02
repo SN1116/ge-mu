@@ -189,7 +189,7 @@
   <!-- Firebase & ゲームロジック -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==========================================
@@ -205,8 +205,8 @@
     let items = [...DEFAULT_ITEMS];
     let currentAngle = 0;
     let isSpinning = false;
-    let currentUser = null;
     let rouletteDocRef = null;
+    let isCloudConnected = false;
 
     // DOM要素の取得
     const canvas = document.getElementById("rouletteCanvas");
@@ -236,50 +236,49 @@
     // ==========================================
     async function initFirebase() {
       try {
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'toha-garlic-roulette';
-        // ご自身のFirebaseプロジェクトで動かす場合は、以下の null の部分に firebaseConfig オブジェクトを貼り付けてください
-        const firebaseConfig = typeof __firebase_config !== 'undefined' 
-          ? JSON.parse(__firebase_config) 
-          : null;
-
-        if (!firebaseConfig) {
-          syncStatus.textContent = "ローカルモードで動作中";
-          renderAll();
-          return;
-        }
+        // ご指定いただいた Firebase 設定
+        const firebaseConfig = {
+          apiKey: "AIzaSyD04vtc6ys0mQwzKQF65sgRg2zTUwW22yE",
+          authDomain: "ge-mu-cc2b6.firebaseapp.com",
+          projectId: "ge-mu-cc2b6",
+          storageBucket: "ge-mu-cc2b6.firebasestorage.app",
+          messagingSenderId: "1061136005670",
+          appId: "1:1061136005670:web:1e9bb1b825819e239d04e7"
+        };
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
 
-        // 認証処理を実行
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
+        // Firestoreのドキュメント参照を設定（テストモードであれば認証なしでも読み書き可能）
+        rouletteDocRef = doc(db, 'roulette_boards', 'toha_garlic_board');
+
+        // 匿名認証を試行（コンソールで匿名認証がオフでもエラーにせず続行する）
+        try {
           await signInAnonymously(auth);
+        } catch (authErr) {
+          console.warn("匿名認証はスキップされました（テストモード等で続行します）:", authErr.message);
         }
 
-        onAuthStateChanged(auth, (user) => {
-          if (!user) return;
-          currentUser = user;
+        // データの変更をリアルタイム監視
+        onSnapshot(rouletteDocRef, (docSnap) => {
+          isCloudConnected = true;
           syncStatus.textContent = "クラウドとリアルタイム同期中";
-
-          // 公開データパスを使用（複数人でリアルタイム共有可能）
-          rouletteDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'roulette_boards', 'toha_board');
-
-          // データの変更をリアルタイム監視
-          onSnapshot(rouletteDocRef, (docSnap) => {
-            if (docSnap.exists() && Array.isArray(docSnap.data().items)) {
-              items = docSnap.data().items;
-            } else {
-              saveItemsToCloud(DEFAULT_ITEMS);
-            }
-            renderAll();
-          }, (error) => {
-            console.error("データ取得エラー:", error);
-            syncStatus.textContent = "同期エラー（ローカル表示中）";
-          });
+          
+          if (docSnap.exists() && Array.isArray(docSnap.data().items)) {
+            items = docSnap.data().items;
+          } else {
+            // 初回起動時にデフォルトデータを保存
+            saveItemsToCloud(DEFAULT_ITEMS);
+          }
+          renderAll();
+        }, (error) => {
+          console.error("Firestore同期エラー:", error);
+          isCloudConnected = false;
+          syncStatus.textContent = "ローカルモード（Firestoreのルールを確認してください）";
+          renderAll();
         });
+
       } catch (err) {
         console.error("Firebase初期化エラー:", err);
         syncStatus.textContent = "ローカルモードで動作中";
@@ -292,7 +291,7 @@
       items = newItems;
       renderAll();
 
-      if (currentUser && rouletteDocRef) {
+      if (rouletteDocRef) {
         try {
           await setDoc(rouletteDocRef, { 
             items: newItems,
@@ -300,33 +299,43 @@
           });
         } catch (err) {
           console.error("保存エラー:", err);
-          showToast("データの保存に失敗しました");
+          if (isCloudConnected) {
+            showToast("データの保存に失敗しました（権限を確認してください）");
+          }
         }
       }
     }
 
     // ==========================================
-    // 3. キャンバスの描画処理（レスポンシブ対応）
+    // 3. キャンバスの描画処理（安全対策＆レスポンシブ対応）
     // ==========================================
     function resizeCanvas() {
       const container = canvas.parentElement;
-      const dpr = window.devicePixelRatio || 1;
-      const rect = container.getBoundingClientRect();
+      if (!container) return;
       
+      const rect = container.getBoundingClientRect();
+      // 画面描画前でサイズが0の場合はスキップしてエラーを防ぐ
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
       canvas.width = rect.width * dpr;
       canvas.height = rect.height * dpr;
+      
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.scale(dpr, dpr);
       
       drawRoulette(rect.width, rect.height);
     }
 
     function drawRoulette(width, height) {
+      if (!width || !height || width <= 10 || height <= 10) return;
+
       const numItems = items.length;
       ctx.clearRect(0, 0, width, height);
 
       const centerX = width / 2;
       const centerY = height / 2;
-      const radius = Math.min(centerX, centerY) - 4;
+      const radius = Math.max(10, Math.min(centerX, centerY) - 4);
 
       if (numItems === 0) {
         ctx.fillStyle = "#f8fafc";
@@ -375,7 +384,7 @@
         if (label.length > 10) {
           label = label.substring(0, 9) + "…";
         }
-        ctx.fillText(label, radius - 18, 0);
+        ctx.fillText(label, Math.max(20, radius - 18), 0);
         ctx.restore();
       }
 
@@ -470,37 +479,60 @@
     // ==========================================
     // 5. 効果音と回転アニメーション
     // ==========================================
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
     function playTickSound() {
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(600, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.04);
-      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.04);
+      try {
+        const ctxAudio = getAudioContext();
+        if (!ctxAudio) return;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(600, ctxAudio.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(150, ctxAudio.currentTime + 0.04);
+        gain.gain.setValueAtTime(0.15, ctxAudio.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + 0.04);
+        osc.connect(gain);
+        gain.connect(ctxAudio.destination);
+        osc.start();
+        osc.stop(ctxAudio.currentTime + 0.04);
+      } catch (e) {
+        // 音声再生ブロック時は無視
+      }
     }
 
     function playWinSound() {
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const notes = [523.25, 659.25, 783.99, 1046.50];
-      notes.forEach((freq, idx) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.08);
-        gain.gain.setValueAtTime(0.2, audioCtx.currentTime + idx * 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + 0.3);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(audioCtx.currentTime + idx * 0.08);
-        osc.stop(audioCtx.currentTime + idx * 0.08 + 0.3);
-      });
+      try {
+        const ctxAudio = getAudioContext();
+        if (!ctxAudio) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, idx) => {
+          const osc = ctxAudio.createOscillator();
+          const gain = ctxAudio.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctxAudio.currentTime + idx * 0.08);
+          gain.gain.setValueAtTime(0.2, ctxAudio.currentTime + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + idx * 0.08 + 0.3);
+          osc.connect(gain);
+          gain.connect(ctxAudio.destination);
+          osc.start(ctxAudio.currentTime + idx * 0.08);
+          osc.stop(ctxAudio.currentTime + idx * 0.08 + 0.3);
+        });
+      } catch (e) {
+        // 音声再生ブロック時は無視
+      }
     }
 
     spinBtn.addEventListener("click", () => {
@@ -581,9 +613,11 @@
 
     window.addEventListener("resize", resizeCanvas);
 
-    window.onload = () => {
+    // 初期描画とFirebase接続開始
+    window.addEventListener("DOMContentLoaded", () => {
+      renderAll();
       initFirebase();
-    };
+    });
   </script>
 </body>
 </html>
