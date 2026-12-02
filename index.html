@@ -72,26 +72,44 @@
                 </h1>
                 <span class="text-3xl sm:text-4xl animate-bounce">🍜</span>
             </div>
-            <div class="flex items-center gap-3 text-xs sm:text-sm">
-                <span id="connectionStatus" class="px-3 py-1 rounded-full bg-yellow-400 text-black font-bold flex items-center gap-1">
-                    <span class="w-2 h-2 rounded-full bg-green-600 animate-ping"></span> 接続中...
+            <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-xs sm:text-sm">
+                <span id="connectionStatus" class="px-3 py-1 rounded-full bg-neutral-700 text-white font-bold flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-yellow-400"></span> 未ログイン
                 </span>
-
-<button id="googleLoginBtn"
-  class="bg-white text-black px-4 py-2 rounded-xl font-bold">
-  Googleでログイン
-</button>
-
-<span id="googleUserName"></span>
-
-<button id="logoutBtn"
-  class="hidden bg-red-600 text-white px-3 py-2 rounded-xl">
-  ログアウト
-</button>
-
-};<button id="soundToggleBtn" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded-xl border border-yellow-400 transition flex items-center gap-1">
+                <button id="soundToggleBtn" class="bg-neutral-800 hover:bg-neutral-700 text-white px-3 py-1.5 rounded-xl border border-yellow-400 transition flex items-center gap-1 font-bold">
                     <span id="soundIcon">🔊</span> <span id="soundText">音ON</span>
                 </button>
+                <!-- Googleログイン / ログアウトエリア（音ONボタンの隣） -->
+                <div id="authArea" class="flex items-center gap-2">
+                    <button id="googleLoginBtn" class="bg-white hover:bg-yellow-100 text-black font-bold px-3 py-1.5 rounded-xl border-2 border-yellow-400 transition flex items-center gap-1.5 shadow-sm">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24">
+                            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+                            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+                            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+                        </svg>
+                        <span>Googleログイン</span>
+                    </button>
+                    <div id="userProfileBox" class="hidden items-center gap-2 bg-neutral-800 px-3 py-1 rounded-xl border border-yellow-400">
+                        <span id="userNameDisplay" class="text-yellow-300 font-bold max-w-[130px] truncate">ユーザー</span>
+                        <button id="googleLogoutBtn" class="bg-red-600 hover:bg-red-500 text-white text-xs font-bold px-2.5 py-1 rounded-lg border border-black transition">
+                            ログアウト
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- エラー表示バナー -->
+        <div id="errorBanner" class="hidden max-w-6xl mx-auto mt-3 bg-red-600 text-white border-2 border-yellow-300 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 shadow-lg">
+            <div class="flex items-center gap-2">
+                <span>⚠️</span>
+                <span id="errorBannerText">エラーが発生しました</span>
+            </div>
+            <div class="flex items-center gap-2 self-end sm:self-auto">
+                <button id="copyDomainBtn" class="hidden bg-yellow-400 hover:bg-yellow-300 text-black font-black px-3 py-1 rounded-lg border border-black text-xs whitespace-nowrap transition">
+                    ドメインをコピー
+                </button>
+                <button id="closeErrorBannerBtn" class="text-yellow-300 hover:text-white font-black px-2 py-0.5 rounded">✕</button>
             </div>
         </div>
     </header>
@@ -238,31 +256,28 @@
     <!-- Firebase & アプリケーションロジック -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // ==========================================
         // 1. Firebase 設定 & 初期化
         // ==========================================
-        // ※ご自身のFirebaseプロジェクトで動かす場合は、以下の firebaseConfig を書き換えてください
-        const defaultFirebaseConfig = {
-            apiKey: "YOUR_API_KEY",
-            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-            projectId: "YOUR_PROJECT_ID",
-            storageBucket: "YOUR_PROJECT_ID.appspot.com",
-            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-            appId: "YOUR_APP_ID"
+        const firebaseConfig = {
+            apiKey: "AIzaSyD04vtc6ys0mQwzKQF65sgRg2zTUwW22yE",
+            authDomain: "ge-mu-cc2b6.firebaseapp.com",
+            projectId: "ge-mu-cc2b6",
+            storageBucket: "ge-mu-cc2b6.firebasestorage.app",
+            messagingSenderId: "1061136005670",
+            appId: "1:1061136005670:web:1e9bb1b825819e239d04e7"
         };
 
-        // 実行環境の変数があれば優先して使用
-        const firebaseConfig = typeof __firebase_config !== 'undefined' 
-            ? JSON.parse(__firebase_config) 
-            : defaultFirebaseConfig;
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'toha-garlic-roulette';
 
-        let app, auth, db;
+        let app, auth, db, googleProvider;
         let currentUser = null;
         let isFirebaseReady = false;
+        let unsubscribeItems = null;
+        let unsubscribeHistory = null;
 
         // 初期デフォルト項目
         const DEFAULT_ITEMS = [
@@ -304,6 +319,81 @@
         const itemCountBadge = document.getElementById('itemCountBadge');
         const connectionStatus = document.getElementById('connectionStatus');
         const roulettePointer = document.getElementById('roulettePointer');
+
+        // 認証UI要素
+        const googleLoginBtn = document.getElementById('googleLoginBtn');
+        const userProfileBox = document.getElementById('userProfileBox');
+        const userNameDisplay = document.getElementById('userNameDisplay');
+        const googleLogoutBtn = document.getElementById('googleLogoutBtn');
+        const errorBanner = document.getElementById('errorBanner');
+        const errorBannerText = document.getElementById('errorBannerText');
+        const copyDomainBtn = document.getElementById('copyDomainBtn');
+
+        // ==========================================
+        // 日本語エラーハンドリングユーティリティ
+        // ==========================================
+        function getJapaneseErrorMessage(error) {
+            const code = error?.code || '';
+            const message = error?.message || '';
+            const currentDomain = window.location.hostname || '';
+            switch (code) {
+                case 'auth/popup-closed-by-user':
+                    return 'ログイン画面が閉じられました。もう一度お試しください。';
+                case 'auth/popup-blocked':
+                    return 'ブラウザによってポップアップがブロックされました。ポップアップを許可してください。';
+                case 'auth/cancelled-popup-request':
+                    return 'ログイン処理がキャンセルされました。';
+                case 'auth/unauthorized-domain':
+                    if (!currentDomain) {
+                        return 'HTMLファイルを直接開いているためGoogleログインできません。Live Serverなどのローカルサーバー経由で開いてください。';
+                    }
+                    return `このドメイン「${currentDomain}」が未登録です。右の「ドメインをコピー」を押して、Firebaseの「承認済みドメイン」に貼り付けてください。`;
+                case 'auth/operation-not-allowed':
+                    return 'FirebaseコンソールでGoogleログインが有効になっていません（Authentication ＞ Sign-in method でGoogleを有効にしてください）。';
+                case 'auth/network-request-failed':
+                    return 'ネットワークエラーが発生しました。インターネット接続を確認してください。';
+                case 'permission-denied':
+                    return 'データベースへのアクセス権限がありません。Googleログイン状態またはセキュリティルールを確認してください。';
+                case 'unavailable':
+                    return 'サーバーに接続できませんでした。しばらく待ってから再試行してください。';
+                default:
+                    return `エラーが発生しました (${code || '不明なエラー'}): ${message}`;
+            }
+        }
+
+        function showError(errorOrMessage) {
+            const isUnauthorizedDomain = errorOrMessage?.code === 'auth/unauthorized-domain' && Boolean(window.location.hostname);
+            const msg = typeof errorOrMessage === 'string'
+                ? errorOrMessage
+                : getJapaneseErrorMessage(errorOrMessage);
+            errorBannerText.textContent = msg;
+            if (isUnauthorizedDomain) {
+                copyDomainBtn.classList.remove('hidden');
+            } else {
+                copyDomainBtn.classList.add('hidden');
+            }
+            errorBanner.classList.remove('hidden');
+            showToast(msg);
+        }
+
+        function hideError() {
+            errorBanner.classList.add('hidden');
+            copyDomainBtn.classList.add('hidden');
+        }
+
+        copyDomainBtn.addEventListener('click', () => {
+            const domain = window.location.hostname;
+            if (!domain) return;
+            const tempInput = document.createElement('input');
+            tempInput.value = domain;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(`「${domain}」をコピーしました！Firebaseに貼り付けてください`);
+        });
+
+        document.getElementById('closeErrorBannerBtn').addEventListener('click', hideError);
 
         // ==========================================
         // 2. サウンドエフェクト (Tone.js)
@@ -371,48 +461,113 @@
         // ==========================================
         // 3. Firebase 認証 & Firestore 同期
         // ==========================================
-        async function initFirebase() {
+        function loadFallbackLocalItems() {
+            rouletteItems = DEFAULT_ITEMS.map((item, index) => ({
+                id: 'local-' + index,
+                text: item.text,
+                color: item.color,
+                createdAt: Date.now() + index
+            }));
+            renderItemsList();
+            drawRoulette();
+        }
+
+        function detachRealtimeListeners() {
+            if (unsubscribeItems) {
+                unsubscribeItems();
+                unsubscribeItems = null;
+            }
+            if (unsubscribeHistory) {
+                unsubscribeHistory();
+                unsubscribeHistory = null;
+            }
+        }
+
+        function initFirebase() {
             try {
                 app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
-
-                // ルール3: クエリ実行前に必ず認証を完了させる
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                currentUser = auth.currentUser;
+                googleProvider = new GoogleAuthProvider();
+                // 必ずGoogle公式のアカウント選択画面を開く設定
+                googleProvider.setCustomParameters({ prompt: 'select_account' });
                 isFirebaseReady = true;
-                updateConnectionBadge(true);
 
-                // リアルタイムリスナーの開始
-                setupRealtimeListeners();
+                // 認証状態の監視
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    if (user) {
+                        // ログイン済み状態
+                        hideError();
+                        const displayName = user.displayName || user.email || 'Googleユーザー';
+                        userNameDisplay.textContent = displayName;
+                        googleLoginBtn.classList.add('hidden');
+                        userProfileBox.classList.remove('hidden');
+                        userProfileBox.classList.add('flex');
+                        updateConnectionBadge(true);
+                        setupRealtimeListeners();
+                    } else {
+                        // 未ログイン状態
+                        detachRealtimeListeners();
+                        googleLoginBtn.classList.remove('hidden');
+                        userProfileBox.classList.add('hidden');
+                        userProfileBox.classList.remove('flex');
+                        updateConnectionBadge(false);
+                        loadFallbackLocalItems();
+                        historyItems = [];
+                        renderHistoryList();
+                    }
+                }, (error) => {
+                    console.error("認証監視エラー:", error);
+                    showError(error);
+                });
 
             } catch (error) {
-                console.error("Firebase接続エラー:", error);
+                console.error("Firebase初期化エラー:", error);
                 updateConnectionBadge(false);
-                // オフライン/未設定時はローカルメモリで動作させるフォールバック
-                rouletteItems = DEFAULT_ITEMS.map((item, index) => ({
-                    id: 'local-' + index,
-                    text: item.text,
-                    color: item.color,
-                    createdAt: Date.now() + index
-                }));
-                renderItemsList();
-                drawRoulette();
-                showToast("オフラインモードで動作中です（設定を確認してください）");
+                loadFallbackLocalItems();
+                showError(error);
             }
         }
+
+        // Googleログインボタン処理
+        googleLoginBtn.addEventListener('click', async () => {
+            if (!isFirebaseReady || !auth) {
+                showError("Firebaseの初期化が完了していません。ページを再読み込みしてください。");
+                return;
+            }
+            hideError();
+            try {
+                googleLoginBtn.disabled = true;
+                await signInWithPopup(auth, googleProvider);
+                showToast("Googleアカウントでログインしました！");
+            } catch (error) {
+                console.error("Googleログインエラー:", error);
+                showError(error);
+            } finally {
+                googleLoginBtn.disabled = false;
+            }
+        });
+
+        // Googleログアウトボタン処理
+        googleLogoutBtn.addEventListener('click', async () => {
+            if (!auth) return;
+            hideError();
+            try {
+                await signOut(auth);
+                showToast("ログアウトしました");
+            } catch (error) {
+                console.error("ログアウトエラー:", error);
+                showError(error);
+            }
+        });
 
         function updateConnectionBadge(connected) {
             if (connected) {
                 connectionStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-green-600 animate-ping"></span> クラウド同期中`;
                 connectionStatus.className = "px-3 py-1 rounded-full bg-yellow-400 text-black font-bold flex items-center gap-1.5";
             } else {
-                connectionStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> ローカルモード`;
+                connectionStatus.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span> 未ログイン（お試しモード）`;
                 connectionStatus.className = "px-3 py-1 rounded-full bg-neutral-700 text-white font-bold flex items-center gap-1.5";
             }
         }
@@ -427,11 +582,11 @@
 
         function setupRealtimeListeners() {
             if (!currentUser) return;
+            detachRealtimeListeners();
 
-            // 1. ルーレット項目のリアルタイム購読 (ルール2: 複雑なクエリを使わずメモリでソート)
-            onSnapshot(getItemsCollection(), async (snapshot) => {
+            // 1. ルーレット項目のリアルタイム購読
+            unsubscribeItems = onSnapshot(getItemsCollection(), async (snapshot) => {
                 if (snapshot.empty && !snapshot.metadata.hasPendingWrites) {
-                    // 初回アクセス時などでデータが0件ならデフォルト項目を投入
                     await seedDefaultItems();
                     return;
                 }
@@ -441,7 +596,6 @@
                     items.push({ id: docSnap.id, ...docSnap.data() });
                 });
 
-                // 作成日時順にソート
                 items.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
                 rouletteItems = items;
 
@@ -449,21 +603,22 @@
                 drawRoulette();
             }, (error) => {
                 console.error("項目購読エラー:", error);
+                showError(error);
             });
 
             // 2. 当選履歴のリアルタイム購読
-            onSnapshot(getHistoryCollection(), (snapshot) => {
+            unsubscribeHistory = onSnapshot(getHistoryCollection(), (snapshot) => {
                 const logs = [];
                 snapshot.forEach((docSnap) => {
                     logs.push({ id: docSnap.id, ...docSnap.data() });
                 });
 
-                // 新しい順にソートして最新20件を表示
                 logs.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
                 historyItems = logs.slice(0, 20);
                 renderHistoryList();
             }, (error) => {
                 console.error("履歴購読エラー:", error);
+                showError(error);
             });
         }
 
@@ -485,6 +640,7 @@
                 await batch.commit();
             } catch (e) {
                 console.error("初期データ投入エラー:", e);
+                showError(e);
             }
         }
 
@@ -509,12 +665,13 @@
                     showToast(`「${text}」を追加しました！`);
                 } catch (err) {
                     console.error("追加エラー:", err);
-                    showToast("追加に失敗しました");
+                    showError(err);
                 }
             } else {
                 rouletteItems.push({ id: 'local-' + Date.now(), text, color, createdAt: Date.now() });
                 renderItemsList();
                 drawRoulette();
+                showToast(`「${text}」を追加しました（※クラウド保存するにはGoogleログインしてください）`);
             }
         });
 
@@ -559,13 +716,14 @@
                     showToast("項目を更新しました");
                 } catch (err) {
                     console.error("更新エラー:", err);
-                    showToast("更新に失敗しました");
+                    showError(err);
                 }
             } else {
                 const target = rouletteItems.find(i => i.id === id);
                 if (target) target.text = newText;
                 renderItemsList();
                 drawRoulette();
+                showToast("項目を更新しました（※未ログインのため一時反映です）");
             }
         };
 
@@ -583,12 +741,13 @@
                     showToast("項目を削除しました");
                 } catch (err) {
                     console.error("削除エラー:", err);
-                    showToast("削除に失敗しました");
+                    showError(err);
                 }
             } else {
                 rouletteItems = rouletteItems.filter(i => i.id !== id);
                 renderItemsList();
                 drawRoulette();
+                showToast("項目を削除しました（※未ログインのため一時反映です）");
             }
         };
 
@@ -615,18 +774,11 @@
                         showToast("初期項目にリセットしました！");
                     } catch (err) {
                         console.error("リセットエラー:", err);
-                        showToast("リセットに失敗しました");
+                        showError(err);
                     }
                 } else {
-                    rouletteItems = DEFAULT_ITEMS.map((item, index) => ({
-                        id: 'local-' + index,
-                        text: item.text,
-                        color: item.color,
-                        createdAt: Date.now() + index
-                    }));
-                    renderItemsList();
-                    drawRoulette();
-                    showToast("初期項目にリセットしました！");
+                    loadFallbackLocalItems();
+                    showToast("初期項目にリセットしました！（※未ログインのため一時反映です）");
                 }
             });
         });
@@ -661,6 +813,10 @@
 
         // 履歴リストの描画
         function renderHistoryList() {
+            if (!currentUser) {
+                historyListContainer.innerHTML = `<div class="text-center py-4 text-yellow-300 font-bold">Googleログインするとみんなのコール履歴が共有されます！</div>`;
+                return;
+            }
             if (historyItems.length === 0) {
                 historyListContainer.innerHTML = `<div class="text-center py-4 text-neutral-400">まだ履歴がありません。回してみよう！</div>`;
                 return;
@@ -669,11 +825,12 @@
             historyListContainer.innerHTML = historyItems.map((log, idx) => {
                 const date = log.timestamp ? new Date(log.timestamp) : new Date();
                 const timeStr = `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+                const userLabel = log.userName ? ` (${escapeHtml(log.userName)})` : '';
                 return `
                     <div class="flex items-center justify-between bg-neutral-900 border border-neutral-700 px-3 py-2 rounded-xl">
                         <div class="flex items-center gap-2 overflow-hidden">
                             <span class="text-yellow-400 font-black text-xs">${idx === 0 ? 'NEW!' : '🍜'}</span>
-                            <span class="font-bold text-white truncate">${escapeHtml(log.text)}</span>
+                            <span class="font-bold text-white truncate">${escapeHtml(log.text)}<span class="text-xs text-neutral-400 font-normal">${userLabel}</span></span>
                         </div>
                         <span class="text-xs text-neutral-400 flex-shrink-0 ml-2">${timeStr}</span>
                     </div>
@@ -850,14 +1007,15 @@
                 try {
                     await addDoc(getHistoryCollection(), {
                         text: winner.text,
+                        userName: currentUser.displayName || '名無し',
                         timestamp: Date.now()
                     });
                 } catch (e) {
                     console.error("履歴保存エラー:", e);
+                    showError(e);
                 }
             } else {
-                historyItems.unshift({ id: 'local-' + Date.now(), text: winner.text, timestamp: Date.now() });
-                renderHistoryList();
+                showToast("クラウドに履歴を保存するにはGoogleログインしてください！");
             }
         }
 
